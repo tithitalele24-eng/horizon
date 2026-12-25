@@ -2,15 +2,26 @@
 
 A clickable prototype for the Horizon Product Challenge. A factory owner wants ₹45 lakh for a moulding machine, and a credit officer decides. Both read the same numbers from one Tally export.
 
-## Run it
+![The owner's phone and the lender's screen, side by side](docs/both-sides.png)
 
-No installs and no API keys. Open `web/index.html` in a browser, or:
+**Read next:** [the credit note](THINKING.md)
+
+## Open it
+
+1. Click the green **Code** button, then **Download ZIP**, and unzip it.
+2. Double-click `index.html`.
+
+No installs and no API keys. Use the buttons at the top to switch between **Owner**, **Both** and **Lender**.
+
+To run it from a terminal instead:
 
 ```bash
-python3 -m http.server 8000 --directory web
+python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Use `#owner`, `#lender` or `#both` at the end of the address. Two tabs in the same browser stay in step.
+Then open http://localhost:8000. Two tabs in the same browser stay in step.
+
+## Check the numbers
 
 Rebuild the numbers from the Tally file (Python 3, standard library only):
 
