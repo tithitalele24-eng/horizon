@@ -49,3 +49,59 @@ The last three rows use operating profit. Before tax, sales could fall about 38%
 **Ask him:** Why borrow ₹45 L with ₹66.9 L in the bank? (After supplier bills and GST, about ₹26.9 L is free.) What happened in June and July? Is Bharat Rail disputing its 119-day-old bill of ₹2.1 L?
 
 **What would turn this into a no:** bank statements that don't match the books, an undisclosed overdraft or loan, or cash cover after actual tax staying below 1.25× once opening dues are corrected.
+
+---
+
+# AI architecture: how Horizon answers from Tally data
+
+**The rule: code works out every number. The AI only understands the question and words the answer.**
+
+![From the Tally export to each screen](docs/architecture.svg)
+
+## Data model
+
+SQL tables, not a knowledge graph: these questions are sums, dates and bill matching on one company's books. A graph helps later, to link one customer across many companies.
+
+| Table | Holds |
+|---|---|
+| `voucher`, `voucher_line`, `item_line` | Every Tally entry, with money in whole paise to avoid rounding errors |
+| `bill` | Each invoice and its paid date, matched by Tally's own bill reference |
+| `fact` | Each finished number, its section and the vouchers behind it |
+| `share_grant` | Which lender may see which section, from when, until when |
+| `answer_log` | Question, tools used, facts shown and grants in force |
+
+## Answering a question
+
+*"पैसे के लिए पहले किसे फ़ोन करूँ?" (Who should I call first for money?)*
+
+1. **Claude picks a tool** from about ten, such as `late_customers`, `loan_cover(amount, rate, years)` or `sales_by_month`. Three rounds at most.
+2. **Code runs the tool** and returns facts, each with an ID.
+3. **Claude writes IDs in place of numbers:** "Call {stopped.name} first. They owe {stopped.owed}."
+4. **Code fills in the values:** "Sunrise Agro", "₹21.1 lakh", with a link to the bills.
+
+No text search or embeddings: they find similar text, and can't add up a ledger. If no tool fits, it says so.
+
+| Choice | Why |
+|---|---|
+| Python, FastAPI, lxml, Pydantic | One language for parsing, sums and tools, with every input checked |
+| PostgreSQL | Exact decimals, and access rules inside the database |
+| Claude Opus, through the Anthropic SDK with strict tool schemas | Mixed Hindi, Marathi and English is the hard part, so start strong. Move to the cheaper Claude Haiku only if it scores the same on our tests |
+| React and TypeScript web app | Opens from a link on any phone, nothing to install |
+
+## Keeping the numbers right
+
+- **On import:** every voucher must balance, customer dues must match ledger balances, and profit must reconcile to cash. Any gap is shown, like the ₹16.6 L in this file.
+- **On every answer:** code rejects any digit the AI typed itself, or any ID the tools didn't return. After one retry, it shows a fixed template.
+- **Before each release:** about 200 questions in three languages with known answers, some it must refuse. One wrong number blocks the release.
+
+## Keeping hidden things hidden
+
+- **The database enforces it, not the prompt.** PostgreSQL row-level security gives the lender's login only facts with a live grant, and no ledger tables. The lender's assistant uses that same login, so a clever question can't reach the rest.
+- **No hints.** Hidden sections just say "not shared". Costs and Customers need Sales on, because either reveals total sales.
+- **Switching off works at once** for screens, answers and saved copies. It can't undo what the lender has already read, and the owner is told so.
+- **Names and notes in the books are data**, never instructions to the AI.
+- **Leak test:** change every hidden number; nothing the lender sees may change.
+
+## What the prototype already does
+
+**Working:** facts from code, the book checks (run as tests), the share gate, and the leak test on all 128 sharing combinations. **Not built:** the AI model (keywords choose the answer), database, logins and log. It all runs in the browser, so its share gate shows the rule but isn't real security.

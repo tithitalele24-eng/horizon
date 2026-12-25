@@ -4,7 +4,7 @@ A clickable prototype for the Horizon Product Challenge. A factory owner wants â
 
 ![The owner's phone and the lender's screen, side by side](docs/both-sides.png)
 
-**Read next:** [the credit note](THINKING.md)
+**Read next:** [the credit note and the AI architecture](THINKING.md)
 
 ## Open it
 
