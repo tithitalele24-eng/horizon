@@ -125,7 +125,8 @@ var Core = (() => {
       case 'stable': {
         if (!s.sales) return no('sales');
         const best = s.sales.months.reduce((a, m) => (m.sales > a.sales ? m : a));
-        return { status: 'Mostly', text: `Sales were ${L(s.sales.total)} for the year. June and July fell ${pct(s.sales.dipPct)} below the other months, then ${FULL[best.m.split('-')[1] - 1]} was the best month of the year. The last 3 months were ${pct(s.sales.last3 / s.sales.first3 - 1)} above the first 3.`,
+        return { status: 'Mostly', tone: 'ok', figs: [['Sales in the year', L(s.sales.total)], ['June and July', '−' + pct(s.sales.dipPct)]],
+          short: `${FULL[best.m.split('-')[1] - 1]} was the best month of the year. The last 3 months were ${pct(s.sales.last3 / s.sales.first3 - 1)} above the first 3.`, text: `Sales were ${L(s.sales.total)} for the year. June and July fell ${pct(s.sales.dipPct)} below the other months, then ${FULL[best.m.split('-')[1] - 1]} was the best month of the year. The last 3 months were ${pct(s.sales.last3 / s.sales.first3 - 1)} above the first 3.`,
           source: `${s.sales.bills} sales invoices, without GST (${L(s.sales.withGst)} with GST).` };
       }
       case 'dip':
@@ -135,9 +136,11 @@ var Core = (() => {
       case 'debt': case 'cover': {
         if (!s.loan) return no('loan');
         const c = cover(pk, terms), low = c.ways.length ? Math.min(...c.ways.map(w => w.times)) : null, high = c.ways.length ? Math.max(...c.ways.map(w => w.times)) : null;
+        const figs = [['Owes now', L(s.loan.owed)], ['New payment a month', L(c.monthly, 2)]].concat(low === null ? [] : [['Loan cover', low === high ? x(high) : `${low.toFixed(1)}–${x(high)}`]]);
         const head = `It owes ${L(s.loan.owed)} to ${s.loan.lender}, ending ${day(s.loan.ends)}. ${L(terms.amount, 0)} more adds ${L(c.monthly, 2)} a month.`;
-        if (!c.ways.length) return { status: 'Can’t tell yet', text: head + ' To judge whether it can pay, you need costs and profit, or the bank balance.', missing: ['profit', 'bank'], source: `${s.loan.payments} loan payments in the books.` };
-        return { status: low >= FLOOR ? (s.bank ? 'Yes' : 'On profit, yes') : 'On profit, yes. On cash, tight',
+        if (!c.ways.length) return { status: 'Can’t tell yet', tone: 'ask', figs, short: 'You need costs and profit, or the bank balance, to judge whether it can pay.', text: head + ' To judge whether it can pay, you need costs and profit, or the bank balance.', missing: ['profit', 'bank'], source: `${s.loan.payments} loan payments in the books.` };
+        return { status: low >= FLOOR ? (s.bank ? 'Yes' : 'On profit, yes') : 'On profit, yes. On cash, tight', tone: low >= FLOOR && s.bank ? 'ok' : 'ask', figs,
+          short: s.bank ? 'The low end is cash after an assumed 25% tax. It may be too harsh, because customer dues start from zero in these books.' : 'That is from profit only. The bank balance is not shared, so cash is untested.',
           text: `${head} Yearly loan payments would be ${L(c.debt)}. ` + (low === high ? `The money it makes covers that ${x(high)}.` : `Cover runs from ${x(low)} to ${x(high)}, depending on how you measure it.`) + (!s.bank ? ' That is from profit only: the bank balance is not shared, so cash is untested.' : ' The low end is cash after an assumed 25% tax. It may be too harsh, because customer dues start from zero in these books.'),
           missing: c.missing, source: `Existing loan ${L(s.loan.next12)} + new loan ${L(c.newYear)} over 12 months at ${terms.rate}% for ${terms.years} years.` };
       }
@@ -145,9 +148,10 @@ var Core = (() => {
         if (!s.customers) return no('customers');
         const t = s.customers.list.slice(0, 3);
         const lead = `Top 3 are ${pct(s.customers.top3)} of sales: ${t.map(c => `${c.name} (${pct(c.pct)})`).join(', ')}.`;
-        if (!s.dues) return { status: 'Nearly half of sales', text: lead + ' Whether they pay late is not shared.', missing: ['dues'], source: 'Sales invoices by customer, without GST.' };
+        if (!s.dues) return { status: 'Nearly half of sales', tone: 'ask', figs: [['Top 3 customers', pct(s.customers.top3)]], short: `${t.map(c => `${c.name} ${pct(c.pct)}`).join(', ')}. Whether they pay late is not shared.`, text: lead + ' Whether they pay late is not shared.', missing: ['dues'], source: 'Sales invoices by customer, without GST.' };
         const late = t.filter(c => s.dues.customers.find(d => d.name === c.name).late > 0), st = s.dues.customers.find(d => d.status === 'stopped');
-        return { status: 'Nearly half. Top 3 pay on time', text: `${lead} ${late.length ? late.map(c => c.name).join(', ') + ' paying late.' : 'None of the three is paying late.'}` + (st ? ` But look past them: ${st.name} (customer number ${s.customers.list.findIndex(c => c.name === st.name) + 1}) owes ${L(st.owed)} and has paid nothing since ${day(st.lastPaid)}.` : ''), source: 'Sales invoices by customer, matched to receipts.' };
+        return { status: late.length ? 'Yes, and some pay late' : st ? 'Top 3 pay on time, but number ' + (s.customers.list.findIndex(c => c.name === st.name) + 1) + ' has stopped' : 'Nearly half. Top 3 pay on time', tone: st ? 'bad' : 'ok', figs: [['Top 3 customers', pct(s.customers.top3)], ['Late, all customers', L(s.dues.late)]],
+          short: st ? `None of the top 3 is late, but ${st.name}, customer number ${s.customers.list.findIndex(c => c.name === st.name) + 1}, owes ${L(st.owed)} and has stopped paying.` : `${t.map(c => `${c.name} ${pct(c.pct)}`).join(', ')}.`, text: `${lead} ${late.length ? late.map(c => c.name).join(', ') + ' paying late.' : 'None of the three is paying late.'}` + (st ? ` But look past them: ${st.name} (customer number ${s.customers.list.findIndex(c => c.name === st.name) + 1}) owes ${L(st.owed)} and has paid nothing since ${day(st.lastPaid)}.` : ''), source: 'Sales invoices by customer, matched to receipts.' };
       }
       case 'late': {
         if (!s.dues) return no('dues');

@@ -1,7 +1,7 @@
 /* Owner's phone screens. Plain words, ₹ and lakh, in Hindi, Marathi or English.
    The owner sees all of their own books, so this file reads the full facts. */
 var Owner = (() => {
-  const C = Core, esc = Lender.esc;
+  const C = Core, esc = Lender.esc, ico = Lender.ico;
   let S, F, lang;
   const t = (en, hi, mr) => ({ en, hi, mr })[lang];
   const MONTHS = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -10,7 +10,8 @@ var Owner = (() => {
   const lakh = (n, d = 1) => (n < 0 ? '−' : '') + '₹' + (Math.abs(n) / 1e5).toFixed(d).replace(/\.0$/, '') + ' ' + t('lakh', 'लाख', 'लाख');
   const day = s => { const [y, m, d] = s.split('-'); return (d ? +d + ' ' : '') + MONTHS[lang][m - 1] + ' ' + y; };
   const short = n => n.replace(/ (Pvt Ltd|LLP|Equipment|Fabrication|Engineering Works|India|Components)\b/g, '');
-  const src = (id, x) => `<details id="osrc-${id}"><summary>${t('Where is this from?', 'यह कहाँ से आया?', 'हे कुठून आले?')}</summary><p>${x}</p></details>`;
+  const face = (n, bad) => `<span class="face ${bad ? 'bad' : ''}" aria-hidden="true">${n.split(' ').slice(0, 2).map(w => w[0]).join('')}</span>`;
+  const src = (id, x) => `<details id="osrc-${id}" class="src"><summary>${t('Where is this from?', 'यह कहाँ से आया?', 'हे कुठून आले?')}</summary><p>${x}</p></details>`;
 
   const NAME = () => ({ sales: t('Monthly sales', 'हर महीने की बिक्री', 'दर महिन्याची विक्री'), loan: t('Your existing loan', 'आपका पुराना कर्ज़', 'तुमचे जुने कर्ज'),
     profit: t('Costs and profit', 'खर्च और मुनाफ़ा', 'खर्च आणि नफा'), customers: t('Your customers', 'आपके ग्राहक', 'तुमचे ग्राहक'),
@@ -69,7 +70,7 @@ var Owner = (() => {
           : `<p>${t('Ask Ms. Iyer for the reason before you apply again.', 'दोबारा माँगने से पहले Ms. Iyer से वजह पूछें।', 'पुन्हा अर्ज करण्याआधी Ms. Iyer यांना कारण विचारा.')}</p>`) + '</section>'; }
     if (open.length) h += `<section class="news"><h2>${t('Ms. Iyer from the bank is asking', 'बैंक से Ms. Iyer पूछ रही हैं', 'बँकेतून Ms. Iyer विचारत आहेत')}</h2>${open.map(r => { const sec = C.SECTIONS.includes(r.id);
       return `<article><b>${sec ? t('Wants to see: ', 'देखना चाहती हैं: ', 'पाहायचे आहे: ') + NAME()[r.id] : ASKS()[r.id]}</b>${sec ? `<p>${t('It will show: ', 'इससे दिखेगा: ', 'यातून दिसेल: ')}${SAYS()[r.id].join(' ')}</p>` : ''}
-        <div class="two"><button data-do="answer" data-v="${r.id}:done">${sec ? t('Show it', 'दिखाएँ', 'दाखवा') : t('I will send it', 'मैं भेजूँगा', 'मी पाठवतो')}</button><button class="ghost" data-do="answer" data-v="${r.id}:later">${t('Not now', 'अभी नहीं', 'आत्ता नाही')}</button></div></article>`; }).join('')}</section>`;
+        <div class="two"><button data-do="answer" data-v="${r.id}:done">${sec ? t('Show it', 'दिखाएँ', 'दाखवा') : t('I will send it', 'मैं भेजूँगा', 'मी पाठवतो')}</button><button class="soft" data-do="answer" data-v="${r.id}:later">${t('Not now', 'अभी नहीं', 'आत्ता नाही')}</button></div></article>`; }).join('')}</section>`;
     return h;
   }
 
@@ -82,18 +83,20 @@ var Owner = (() => {
         `नमस्ते, मैं श्री गणेश पॉलिमर्स से कुलकर्णी बोल रहा हूँ। आपका बिल ${c.open[0].no}, ${lakh(c.late)} का, बाकी है, जबकि बाद के बिल आपने भर दिए हैं। क्या उस बिल में कोई दिक्कत है?`,
         `नमस्कार, मी श्री गणेश पॉलिमर्समधून कुलकर्णी बोलतोय. तुमचे बिल ${c.open[0].no}, ${lakh(c.late)} चे, बाकी आहे, पण नंतरची बिले तुम्ही भरली आहेत. त्या बिलात काही अडचण आहे का?`);
   }
-  const scriptBox = c => `<details class="script" id="say-${c.status}"><summary>${t('What should I say?', 'क्या बोलूँ?', 'काय बोलू?')}</summary><p>${script(c)}</p><button class="ghost" data-do="copy" data-v="${esc(script(c))}">${t('Copy message', 'मैसेज कॉपी करें', 'मेसेज कॉपी करा')}</button></details>`;
+  const scriptBox = c => `<details class="script" id="say-${c.status}"><summary>${t('What should I say?', 'क्या बोलूँ?', 'काय बोलू?')}</summary><p>${script(c)}</p><button class="soft" data-do="copy" data-v="${esc(script(c))}">${t('Copy message', 'मैसेज कॉपी करें', 'मेसेज कॉपी करा')}</button></details>`;
 
   function home() {
-    const d = F.sections.dues, [a, b] = d.customers, max = Math.max(...d.customers.map(c => c.owed));
+    const d = F.sections.dues, [a, b] = d.customers;
     return `<div class="hero"><p>${t('Call first', 'सबसे पहले फ़ोन करें', 'सर्वात आधी फोन करा')}</p><h1>${short(a.name)}</h1><div class="big">${lakh(a.owed)}</div>
         <p>${t(`No money since 1 September. ${a.lateBills} bills are very late.`, `1 सितंबर के बाद कोई पैसा नहीं आया। ${a.lateBills} बिल बहुत पुराने हो गए हैं।`, `1 सप्टेंबरनंतर पैसे आले नाहीत. ${a.lateBills} बिले खूप जुनी झाली आहेत.`)}</p>${scriptBox(a)}</div>
       ${requests()}
-      <section><h2>${t('Call second', 'दूसरा फ़ोन', 'दुसरा फोन')}: ${short(b.name)}</h2><p>${t(`One bill of ${lakh(b.late)} is ${b.open[0].age} days old, but they paid ${b.laterPaid} newer bills. Ask if something is wrong with it.`, `${lakh(b.late)} का एक बिल ${b.open[0].age} दिन पुराना है, पर उसके बाद के ${b.laterPaid} बिल भर दिए। पूछें कि उस बिल में क्या दिक्कत है।`, `${lakh(b.late)} चे एक बिल ${b.open[0].age} दिवस जुने आहे, पण नंतरची ${b.laterPaid} बिले भरली. त्या बिलात काय अडचण आहे ते विचारा.`)}</p>${scriptBox(b)}</section>
-      <section><h2>${t('Everyone who owes you', 'सब मिलाकर लेना है', 'एकूण येणे')}: ${lakh(d.total)}</h2>
-        <div class="owe">${d.customers.filter(c => c.owed > 1).map(c => `<div><span>${short(c.name)}</span><b>${lakh(c.owed)}</b><div class="bar"><i class="red" style="width:${c.late / max * 100}%"></i><i style="width:${(c.owed - c.late) / max * 100}%"></i></div><small>${c.late ? t(`${lakh(c.late)} is late`, `${lakh(c.late)} देर से`, `${lakh(c.late)} उशिरा`) : t(`On time. Usually pays in ${c.usualDays} days`, `समय पर। आमतौर पर ${c.usualDays} दिन में देते हैं`, `वेळेवर. साधारण ${c.usualDays} दिवसांत देतात`)}</small></div>`).join('')}</div>
+      <section><div class="person">${face(b.name, true)}<div><small>${t('Call second', 'दूसरा फ़ोन', 'दुसरा फोन')}</small><h2>${short(b.name)}</h2></div><b>${lakh(b.late)}</b></div><p>${t(`One bill of ${lakh(b.late)} is ${b.open[0].age} days old, but they paid ${b.laterPaid} newer bills. Ask if something is wrong with it.`, `${lakh(b.late)} का एक बिल ${b.open[0].age} दिन पुराना है, पर उसके बाद के ${b.laterPaid} बिल भर दिए। पूछें कि उस बिल में क्या दिक्कत है।`, `${lakh(b.late)} चे एक बिल ${b.open[0].age} दिवस जुने आहे, पण नंतरची ${b.laterPaid} बिले भरली. त्या बिलात काय अडचण आहे ते विचारा.`)}</p>${scriptBox(b)}</section>
+      <section><small>${t('Everyone who owes you', 'सब मिलाकर लेना है', 'एकूण येणे')}</small><h2 class="sumup">${lakh(d.total)}</h2>
+        <div class="split" aria-hidden="true"><i class="red" style="flex:${d.late}"></i><i style="flex:${d.total - d.late}"></i></div>
+        <div class="splitkey"><span><b>${lakh(d.late)}</b> ${t('late', 'देर से', 'उशिरा')}</span><span><b>${lakh(d.total - d.late)}</b> ${t('on time', 'समय पर', 'वेळेवर')}</span></div>
+        <div class="owe">${d.customers.filter(c => c.owed > 1).map(c => `<div class="person">${face(c.name, c.late)}<div><b>${short(c.name)}</b><small class="${c.late ? 'late' : ''}">${c.late ? t(`${lakh(c.late)} is late`, `${lakh(c.late)} देर से`, `${lakh(c.late)} उशिरा`) : t(`On time, about ${c.usualDays} days`, `समय पर, करीब ${c.usualDays} दिन`, `वेळेवर, सुमारे ${c.usualDays} दिवस`)}</small></div><b>${lakh(c.owed)}</b></div>`).join('')}</div>
         ${src('dues', t('Unpaid sales bills in your Tally, up to 30 November 2026. “Late” means later than that customer has ever paid you before.', 'आपके Tally में बाकी बिल, 30 नवंबर 2026 तक। “देर” यानी उस ग्राहक ने पहले कभी इतनी देर नहीं की।', 'तुमच्या Tally मधील बाकी बिले, 30 नोव्हेंबर 2026 पर्यंत. “उशीर” म्हणजे त्या ग्राहकाने आधी कधीच इतका उशीर केला नव्हता.'))}</section>
-      <button class="wide" data-do="tab" data-v="june">${t('The bank asks: why did sales drop in June and July?', 'बैंक पूछ रहा है: जून और जुलाई में बिक्री क्यों घटी?', 'बँक विचारते: जून आणि जुलैमध्ये विक्री का कमी झाली?')}</button>`;
+      <button class="wide" data-do="tab" data-v="june">${ico('chart')}<span>${t('The bank asks: why did sales drop in June and July?', 'बैंक पूछ रहा है: जून और जुलाई में बिक्री क्यों घटी?', 'बँक विचारते: जून आणि जुलैमध्ये विक्री का कमी झाली?')}</span></button>`;
   }
 
   function loanFacts(T) {
@@ -176,16 +179,16 @@ var Owner = (() => {
   function ask() {
     const qs = [t('Who should I call first?', 'पैसे के लिए पहले किसे फ़ोन करूँ?', 'पैशांसाठी आधी कोणाला फोन करू?'), t('Can I afford the machine loan?', 'क्या मैं मशीन का कर्ज़ ले सकता हूँ?', 'मला मशीनचे कर्ज परवडेल का?'), t('Why did sales drop in June?', 'जून में बिक्री क्यों घटी?', 'जूनमध्ये विक्री का कमी झाली?'), t('What should I show the bank?', 'बैंक को क्या दिखाऊँ?', 'बँकेला काय दाखवू?')];
     return `<section><h1>${t('Ask about your business', 'अपने कारोबार के बारे में पूछें', 'तुमच्या व्यवसायाबद्दल विचारा')}</h1>
-      <div class="chat" aria-live="polite">${S.ochat.map(q => { const [x, g] = answer(C.route(q)); return `<p class="q">${esc(q)}</p><div class="a"><p>${x}</p><small>${t('From your Tally, up to 30 Nov 2026', 'आपके Tally से, 30 नवं 2026 तक', 'तुमच्या Tally मधून, 30 नोव्हें 2026 पर्यंत')}</small>${g ? `<button class="small" data-do="tab" data-v="${g.tab}">${g.n}</button>` : ''}</div>`; }).join('')}</div>
+      <div class="chat" aria-live="polite">${S.ochat.map(q => { const [x, g] = answer(C.route(q)); return `<p class="q">${esc(q)}</p><div class="a"><p>${x}</p><small>${t('From your Tally, up to 30 Nov 2026', 'आपके Tally से, 30 नवं 2026 तक', 'तुमच्या Tally मधून, 30 नोव्हें 2026 पर्यंत')}</small>${g ? `<button class="soft" data-do="tab" data-v="${g.tab}">${g.n}</button>` : ''}</div>`; }).join('')}</div>
       <div class="chips">${qs.filter(q => !S.ochat.includes(q)).map(q => `<button data-do="oask" data-v="${q}">${q}</button>`).join('')}</div>
-      <form data-form="oask"><input id="oq" placeholder="${t('Type your question', 'अपना सवाल लिखें', 'तुमचा प्रश्न लिहा')}" aria-label="${t('Your question', 'आपका सवाल', 'तुमचा प्रश्न')}" autocomplete="off"><button>${t('Ask', 'पूछें', 'विचारा')}</button></form></section>`;
+      <form data-form="oask"><input id="oq" placeholder="${t('Type your question', 'अपना सवाल लिखें', 'तुमचा प्रश्न लिहा')}" aria-label="${t('Your question', 'आपका सवाल', 'तुमचा प्रश्न')}" autocomplete="off"><button aria-label="${t('Ask', 'पूछें', 'विचारा')}">${ico('send')}</button></form></section>`;
   }
 
   const ICON = { home: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z', loan: 'M4 7h16v11H4zM4 11h16M12 15.5h4', ask: 'M4 5h16v11H11l-5 4v-4H4z', share: 'M12 4l8 4H4zM6 10v7M10 10v7M14 10v7M18 10v7M4 19h16' };
   function render(state, facts) {
     S = state; F = facts; lang = S.lang;
     const n = S.reqs.filter(r => r.status === 'new').length + (S.decision ? 1 : 0), page = { home, loan, june, share, ask }[S.tab]();
-    return `<div class="top"><b>${t('Shree Ganesh Polymers', 'श्री गणेश पॉलिमर्स', 'श्री गणेश पॉलिमर्स')}</b><div role="group" aria-label="Language">${[['hi', 'हिंदी'], ['mr', 'मराठी'], ['en', 'English']].map(([k, w]) => `<button aria-pressed="${lang === k}" data-do="lang" data-v="${k}">${w}</button>`).join('')}</div></div>
+    return `<div class="top"><p><b>${t('Hello, Mr. Kulkarni', 'नमस्ते, कुलकर्णी जी', 'नमस्कार, कुलकर्णी जी')}</b><small>${t('Shree Ganesh Polymers', 'श्री गणेश पॉलिमर्स', 'श्री गणेश पॉलिमर्स')}</small></p><div role="group" aria-label="Language">${[['hi', 'हिंदी'], ['mr', 'मराठी'], ['en', 'Eng']].map(([k, w]) => `<button aria-pressed="${lang === k}" data-do="lang" data-v="${k}">${w}</button>`).join('')}</div></div>
       <div class="page" id="opage" lang="${lang}">${page}</div>
       <nav aria-label="Owner">${[['home', t('Call', 'वसूली', 'वसुली')], ['loan', t('Loan', 'कर्ज़', 'कर्ज')], ['ask', t('Ask', 'पूछें', 'विचारा')], ['share', t('Bank', 'बैंक', 'बँक')]].map(([k, w]) => `<button data-do="tab" data-v="${k}" ${S.tab === k || (k === 'home' && S.tab === 'june') ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>${w}${k === 'share' && n ? `<em>${n}</em>` : ''}</button>`).join('')}</nav>`;
   }

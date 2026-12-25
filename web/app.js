@@ -12,7 +12,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage blocked */ } };
 
   const $ = id => document.getElementById(id), own = $('side-owner'), len = $('side-lender');
-  const view = () => { const h = location.hash.slice(1); return ['owner', 'lender', 'both'].includes(h) ? h : innerWidth >= 1100 ? 'both' : 'owner'; };
+  const view = () => { const h = location.hash.slice(1); if (h === 'both' && innerWidth < 900) return 'owner'; return ['owner', 'lender', 'both'].includes(h) ? h : innerWidth >= 1100 ? 'both' : 'owner'; };
 
   // The one place the lender's screen gets data: the shared packet plus the lender's own working state.
   // Until the lender sets a rate: the old loan's rate if that loan is shared, otherwise a plain 12%.
@@ -29,7 +29,7 @@
     if (f && $(f)) $(f).focus({ preventScroll: true });
     const v = view(); document.body.dataset.view = v;
     document.querySelectorAll('.views a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v));
-    save();
+    save(); spy();
   }
 
   let timer;
@@ -54,11 +54,19 @@
     decide: () => { const pk = Core.packet(FACTS, S.shared, ''), ok = Core.conditions(pk).map(c => c.id), t = terms(pk); S.decision = { kind: S.choice, terms: t, conds: S.conds.filter(c => ok.includes(c)) }; if (S.choice === 'offer') S.oterms = { ...t }; },
     undo: () => { S.decision = null; }, reset: () => { S = fresh(); toast('Demo reset'); return true; },
   };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) draw(DO[b.dataset.do](b.dataset.v)); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
+    if (b.dataset.do === 'goto') { const el = $('sec-' + b.dataset.v), still = matchMedia('(prefers-reduced-motion:reduce)').matches; el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); if (b.dataset.v === 'chat') $('lq').focus({ preventScroll: true }); return; }
+    draw(DO[b.dataset.do](b.dataset.v)); });
   document.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim(); if (q) { i.value = ''; DO[e.target.dataset.form](q); draw(); } });
   document.addEventListener('input', e => { if (e.target.dataset.in === 'reasonText') { S.reasonText = e.target.value; save(); } });
   document.addEventListener('change', e => { const k = { lamount: 'amount', lrate: 'rate', lyears: 'years' }[e.target.dataset.in]; if (!k) return;
     const i = e.target, n = Math.min(+i.max, Math.max(+i.min, +i.value || +i.min)); S.lterms[k] = k === 'amount' ? n * 1e5 : k === 'years' ? Math.round(n) : n; draw(); });
+  // Lender's side menu follows the scroll.
+  const spy = () => { let on = 'four'; const items = [...document.querySelectorAll('.side [data-v]:not(.tochat)')];
+    items.forEach(b => { const el = $('sec-' + b.dataset.v); if (el && el.getBoundingClientRect().top < innerHeight * 0.35) on = b.dataset.v; });
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4 && scrollY > 0) on = 'decide';
+    items.forEach(b => b.toggleAttribute('aria-current', b.dataset.v === on)); };
+  addEventListener('scroll', spy, { passive: true });
   addEventListener('hashchange', () => draw(true));
   addEventListener('resize', () => { document.body.dataset.view = view(); });
   // Owner on one tab, lender on another, same browser: they stay in step.

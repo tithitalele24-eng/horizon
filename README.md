@@ -30,6 +30,8 @@ node --test tests/core.test.js
 
 ## A 2-minute walk through
 
+Click **Reset** at the top right to start from the beginning.
+
 1. **Owner, first tab:** call Sunrise Agro first, and what to say.
 2. **Owner, loan tab:** the monthly payment, and what it does to cash.
 3. **Lender:** 4 of 7 sections are shared at the start (a sample choice). Late payments and bank balance show as "Not shared". Click **Ask to see**.
