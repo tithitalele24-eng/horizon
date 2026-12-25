@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Horizon loan prototype</title>
+<meta name="claude:search" content="Two-sided loan prototype. A factory owner's phone app in Hindi, Marathi or English sits beside a credit officer's review screen for the same ₹45 lakh loan. The owner chooses which parts of the accounts to share; the lender sees only those, asks for more and decides. Marigold and dark brown, with charts, chat and switches.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="both">
+<div class="bar"><b>Horizon</b><nav class="views" aria-label="Choose a side"><a href="#owner">Owner</a><a href="#both">Both</a><a href="#lender">Lender</a></nav><button class="small" data-do="reset">Reset demo</button></div>
+<div class="stage"><div class="phoneside"><div id="side-owner" class="owner"></div></div><div id="side-lender" class="lender"></div></div>
+<div id="tip" role="tooltip" hidden></div><div id="toast" role="status" hidden></div>
+<script src="facts.js"></script>
+<script src="core.js"></script>
+<script src="lender.js"></script>
+<script src="owner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
