@@ -3,7 +3,7 @@
   const KEY = 'horizon-prototype-v1';
   const SAMPLE = ['sales', 'loan', 'profit', 'customers'];
   const rate = FACTS.sections.loan.rate * 100;
-  const fresh = () => ({ lang: 'hi', tab: 'home', shared: SAMPLE.slice(), draft: SAMPLE.slice(), note: '', reason: null, reasonText: '',
+  const fresh = () => ({ lang: 'hi', tab: 'home', ltab: 'summary', shared: SAMPLE.slice(), draft: SAMPLE.slice(), note: '', reason: null, reasonText: '',
     oterms: { amount: FACTS.meta.ask, rate, years: 5 }, lterms: { amount: FACTS.meta.ask, rate: null, years: 5 },
     reqs: [], ochat: [], lchat: ['Are any customers paying late?'], picked: [], choice: null, conds: ['cPledge', 'cStopped', 'cStatement', 'cOwner'], decision: null });
   let S = fresh();
@@ -18,18 +18,19 @@
   // Until the lender sets a rate: the old loan's rate if that loan is shared, otherwise a plain 12%.
   const terms = pk => ({ ...S.lterms, rate: S.lterms.rate || (pk.sections.loan ? pk.sections.loan.rate * 100 : 12) });
   const lenderHTML = () => { const pk = Core.packet(FACTS, S.shared, S.note); return Lender.render(pk,
-    { terms: terms(pk), reqs: S.reqs, picked: S.picked, chat: S.lchat, choice: S.choice, conds: S.conds, decision: S.decision }); };
+    { tab: S.ltab, terms: terms(pk), reqs: S.reqs, picked: S.picked, chat: S.lchat, choice: S.choice, conds: S.conds, decision: S.decision }); };
 
   function draw(top) {
     const open = [...document.querySelectorAll('details[open]')].map(d => d.id), y = $('opage') ? $('opage').scrollTop : 0, f = document.activeElement && document.activeElement.id;
     own.innerHTML = Owner.render(S, FACTS);
     len.innerHTML = lenderHTML();
+    const side = len.querySelector('.side'), cur = side && side.querySelector('[aria-current]'); if (cur) side.scrollLeft = cur.offsetLeft - 60;
     open.forEach(id => { if ($(id)) $(id).open = true; });
     $('opage').scrollTop = top ? 0 : y;
     if (f && $(f)) $(f).focus({ preventScroll: true });
     const v = view(); document.body.dataset.view = v;
     document.querySelectorAll('.views a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v));
-    save(); spy();
+    save();
   }
 
   let timer;
@@ -37,8 +38,15 @@
   const flip = (a, v) => (a.includes(v) ? a.filter(i => i !== v) : a.concat(v));
   const addReq = id => { if (!S.reqs.some(r => r.id === id)) S.reqs.push({ id, status: 'new' }); };
 
+  // Reads the answer aloud, only where the phone has a voice for the language. A Hindi voice can read Marathi script.
+  const voiceFor = lang => { const vs = self.speechSynthesis ? speechSynthesis.getVoices() : []; for (const l of lang === 'mr' ? ['mr', 'hi'] : [lang === 'en' ? 'en-IN' : 'hi', lang]) { const v = vs.find(x => x.lang.replace('_', '-').startsWith(l)); if (v) return v; } return null; };
+  Owner.voice = l => !!voiceFor(l);
+  function speak(x) { const rupees = { hi: ' रुपये', mr: ' रुपये', en: ' rupees' }[S.lang], u = new SpeechSynthesisUtterance(x.replace(/₹([\d.,]+)( लाख| lakh)?/g, (_, n, k) => n + (k || '') + rupees)); u.voice = voiceFor(S.lang); u.lang = u.voice.lang; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
   const DO = {
     lang: v => { S.lang = v; }, tab: v => { S.tab = v; return true; },
+    ltab: v => { S.ltab = v; scrollTo(0, 0); }, say: v => speak(v), all: () => { S.draft = Core.SECTIONS.slice(); },
+    reqall: () => { Core.packet(FACTS, S.shared).missing.forEach(addReq); toast('Sent to the owner'); },
     draft: v => { S.draft = Core.toggle(S.draft, v, !S.draft.includes(v)); },
     send: () => { S.shared = S.draft.slice(); S.reqs = S.reqs.filter(r => !Core.SECTIONS.includes(r.id) || !S.shared.includes(r.id)); toast({ hi: 'बैंक को भेज दिया', mr: 'बँकेला पाठवले', en: 'Sent to the bank' }[S.lang]); },
     answer: v => { const [id, st] = v.split(':');
@@ -55,18 +63,12 @@
     undo: () => { S.decision = null; }, reset: () => { S = fresh(); toast('Demo reset'); return true; },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
-    if (b.dataset.do === 'goto') { const el = $('sec-' + b.dataset.v), still = matchMedia('(prefers-reduced-motion:reduce)').matches; el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); if (b.dataset.v === 'chat') $('lq').focus({ preventScroll: true }); return; }
     draw(DO[b.dataset.do](b.dataset.v)); });
   document.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim(); if (q) { i.value = ''; DO[e.target.dataset.form](q); draw(); } });
   document.addEventListener('input', e => { if (e.target.dataset.in === 'reasonText') { S.reasonText = e.target.value; save(); } });
   document.addEventListener('change', e => { const k = { lamount: 'amount', lrate: 'rate', lyears: 'years' }[e.target.dataset.in]; if (!k) return;
     const i = e.target, n = Math.min(+i.max, Math.max(+i.min, +i.value || +i.min)); S.lterms[k] = k === 'amount' ? n * 1e5 : k === 'years' ? Math.round(n) : n; draw(); });
-  // Lender's side menu follows the scroll.
-  const spy = () => { let on = 'four'; const items = [...document.querySelectorAll('.side [data-v]:not(.tochat)')];
-    items.forEach(b => { const el = $('sec-' + b.dataset.v); if (el && el.getBoundingClientRect().top < innerHeight * 0.35) on = b.dataset.v; });
-    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4 && scrollY > 0) on = 'decide';
-    items.forEach(b => b.toggleAttribute('aria-current', b.dataset.v === on)); };
-  addEventListener('scroll', spy, { passive: true });
+  if (self.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => draw());
   addEventListener('hashchange', () => draw(true));
   addEventListener('resize', () => { document.body.dataset.view = view(); });
   // Owner on one tab, lender on another, same browser: they stay in step.

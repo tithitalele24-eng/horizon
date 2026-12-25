@@ -43,11 +43,11 @@ node --test tests/core.test.js
 
 Click **Reset** at the top right to start from the beginning.
 
-1. **Owner, first tab:** call Sunrise Agro first, and what to say.
-2. **Owner, loan tab:** the monthly payment, and what it does to cash.
-3. **Lender:** 4 of 7 sections are shared at the start (a sample choice). Late payments and bank balance show as "Not shared". Click **Ask to see**.
+1. **Owner, Home:** who to call today and what to say, then four questions with the answers already showing.
+2. **Owner, Loan:** can he afford it, the monthly payment, and what to sort out first. Tap a line for more.
+3. **Lender:** 4 of 7 sections are shared at the start (a sample choice). A lock marks the screens with something held back. Click **Ask to see the rest**.
 4. **Owner:** the request arrives, with what it will reveal. Tap **Show it**.
-5. **Lender:** Sunrise Agro and the January–March bank dip now appear. Tick questions, send them, then make an offer.
+5. **Lender:** Sunrise Agro now shows under **Customers** and the January–March bank dip under **Books**. In **Ask and decide**, tick questions, send them, then make an offer.
 6. **Owner:** the offer and its conditions arrive in Hindi, Marathi or English.
 
 ## How it is built

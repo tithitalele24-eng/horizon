@@ -3,6 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const FACTS = require('../web/facts.js'), Core = require('../web/core.js'), Lender = require('../web/lender.js');
 const TERMS = { amount: 45e5, rate: 11.5, years: 5 };
 const QS = ['stable', 'dip', 'cover', 'top3', 'late', 'bank', 'profit', 'suppliers', 'ask', null];
+const TABS = ['summary', 'loan', 'customers', 'books', 'decide'];
 const view = { terms: TERMS, reqs: [], picked: [], chat: ['who pays late?', 'bank balance?', 'suppliers?', 'profit?', 'top 3?', 'what is missing?'], choice: 'offer', conds: [], decision: null };
 
 test('EMI and loan cover match hand calculation', () => {
@@ -15,7 +16,7 @@ test('EMI and loan cover match hand calculation', () => {
 // If one character of the lender's screen or answers changes, something leaked.
 test('nothing unshared can influence the lender side, in all 128 combinations', () => {
   const scramble = v => typeof v === 'number' ? v * 3.7 + 11 : typeof v === 'string' ? 'LEAK' + v : Array.isArray(v) ? v.map(scramble) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scramble(x)])) : v;
-  const seen = (facts, shared) => { const pk = Core.packet(facts, shared, 'my reason'); return JSON.stringify([pk, QS.map(q => Core.lenderAnswer(q, pk, TERMS)), Core.asks(pk), Core.conditions(pk), Lender.render(pk, view)]); };
+  const seen = (facts, shared) => { const pk = Core.packet(facts, shared, 'my reason'); return JSON.stringify([pk, QS.map(q => Core.lenderAnswer(q, pk, TERMS)), Core.asks(pk), Core.conditions(pk), TABS.map(tab => Lender.render(pk, { ...view, tab }))]); };
   for (let n = 0; n < 128; n++) {
     const wanted = Core.SECTIONS.filter((_, i) => n >> i & 1);
     const got = Object.keys(Core.packet(FACTS, wanted).sections);

@@ -4,7 +4,7 @@ var Lender = (() => {
   const C = typeof Core !== 'undefined' ? Core : require('./core.js');
   const { L, pct, x, day, mon } = C;
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  const PATHS = { lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', check: 'M5 12.5l4.5 4.5L19 7.5', send: 'M4 12l16-8-6 16-3-7z',
+  const PATHS = { next: 'M9 5l7 7-7 7', sound: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11', lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', check: 'M5 12.5l4.5 4.5L19 7.5', send: 'M4 12l16-8-6 16-3-7z',
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6', chart: 'M5 20V11M12 20V4M19 20v-6', dues: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-4 3-6 6-6s6 2 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3 2.700 3 5.500',
     bank: 'M12 4l8 4.500H4zM6 11v6M10 11v6M14 11v6M18 11v6M4 20h16', doc: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', list: 'M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11', pen: 'M4 20l1-5L16 4l4 4L9 19z', chat: 'M4 5h16v11H11l-5 4v-4H4z' };
   const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
@@ -13,10 +13,13 @@ var Lender = (() => {
 
   const QS = [['stable', 'Is revenue stable?'], ['cover', 'What does it owe, and can it carry ₹45 lakh more?'],
     ['top3', 'Does it depend on its top 3 customers? Do any pay late?'], ['ask', 'What should I ask before I make an offer?']];
-  const NAV = [['four', 'Overview', 'home'], ['cover', 'Loan cover', 'gauge'], ['sales', 'Sales', 'chart', 'sales'], ['dues', 'Customer dues', 'dues', 'dues'], ['customers', 'Customers', 'people', 'customers'],
-    ['bank', 'Bank balance', 'bank', 'bank'], ['more', 'Loan and profit', 'doc'], ['asks', 'Questions', 'list'], ['decide', 'Decision', 'pen']];
+  // Five screens, in the order a credit officer works. Each lists the shared sections it needs.
+  const NAV = [['summary', 'Summary', 'home', []], ['loan', 'Loan', 'gauge', ['loan', 'profit', 'bank']], ['customers', 'Customers', 'people', ['dues', 'customers']],
+    ['books', 'Books', 'chart', ['sales', 'bank', 'profit', 'suppliers']], ['decide', 'Ask and decide', 'pen', []]];
+  const DETAIL = { stable: ['books', 'See sales by month'], cover: ['loan', 'See how it is worked out'], top3: ['customers', 'See all customers'], ask: ['decide', 'Choose what to ask'] };
 
   function reqBtn(v, ids) {
+    if (ids[0] === 'all') { const left = v.held.filter(id => !v.reqs.some(r => r.id === id)); return left.length ? `<button class="soft" data-do="reqall">${ico('eye')}Ask to see the rest</button>` : ''; }
     return `<div class="btns">${ids.map(id => { const r = v.reqs.find(r => r.id === id);
       return r ? `<span class="tag">${r.status === 'later' ? 'Owner said not now' : 'Asked the owner'}: ${C.NAMES[id].toLowerCase()}</span>`
         : `<button class="soft" data-do="req" data-v="${id}">${ico('eye')}Ask to see ${C.NAMES[id].toLowerCase()}</button>`; }).join('')}</div>`;
@@ -33,10 +36,10 @@ var Lender = (() => {
 
   function overview(pk, v) {
     return `<section id="sec-four" class="four">${QS.map(([id, q]) => { const a = C.lenderAnswer(id, pk, v.terms), none = a.missing && !a.source;
-      const body = id === 'ask' ? `<ol>${C.asks(pk).slice(0, 3).map(q => `<li>${esc(q.ask)}</li>`).join('')}</ol><button class="soft" data-do="goto" data-v="asks">See all ${C.asks(pk).length} questions</button>`
+      const body = id === 'ask' ? `<ol>${C.asks(pk).slice(0, 3).map(q => `<li>${esc(q.ask)}</li>`).join('')}</ol>`
         : none ? `<p>${esc(a.text)}</p>${reqBtn(v, a.missing)}`
           : `<dl>${a.figs.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('')}</dl>${mini(id, pk)}<p>${esc(a.short)}</p>${a.missing && a.missing.length ? reqBtn(v, a.missing) : ''}`;
-      return `<article class="card"><h3>${q}</h3>${id === 'ask' ? '' : `<strong class="state ${none ? 'none' : a.tone}">${none ? 'Not shared' : a.status}</strong>`}${body}</article>`; }).join('')}</section>`;
+      return `<article class="card"><h3>${q}</h3>${id === 'ask' ? '' : `<strong class="state ${none ? 'none' : a.tone}">${none ? 'Not shared' : a.status}</strong>`}${body}<button class="link" data-do="ltab" data-v="${DETAIL[id][0]}">${DETAIL[id][1]}${ico('next')}</button></article>`; }).join('')}</section>`;
   }
 
   function coverPanel(pk, v) {
@@ -100,13 +103,18 @@ var Lender = (() => {
       ${src('bank', 'Every payment and receipt through the Union Commerce Bank ledger, added up day by day.')}`, 'half');
   }
 
-  function moreFacts(pk, v) {
-    const { loan, profit, suppliers } = pk.sections;
-    const row = (a, b, c = '') => `<tr class="${c}"><td>${a}</td><td class="n">${b}</td></tr>`;
-    return `<div class="trio" id="sec-more">
-      <section class="card"><h2>Existing loan</h2>${loan ? `<p class="note">${loan.lender}</p><table><tbody>${row('Still owed', L(loan.owed))}${row('Next payment', '₹' + Math.round(loan.nextPayment).toLocaleString('en-IN'))}${row('Ends', day(loan.ends))}${row('Payments in 12 months', loan.payments)}${row('Name on capital account', esc(loan.capitalName))}</tbody></table>` : locked(v, 'loan', 'You can’t work out loan cover without it.')}</section>
-      <section class="card"><h2>Profit for the year</h2>${profit ? `<table><tbody>${row('Sales', L(profit.sales))}${row('Material used', L(-profit.material))}${Object.entries(profit.costs).map(([k, n]) => row(esc(k), L(-n))).join('')}${row(`Operating profit, ${pct(profit.margin, 1)}`, L(profit.ebitda), 'sum')}</tbody></table><p class="note">No income tax, depreciation or owner’s withdrawals are in the books.</p>` : locked(v, 'profit', 'Costs and profit are held back.')}</section>
-      <section class="card"><h2>Suppliers and bills</h2>${suppliers ? `<table><tbody>${row('Unpaid supplier bills', L(suppliers.owed))}${row('Usually pays in', suppliers.usualDays + ' days')}${row('Share of top 2 suppliers', pct(suppliers.top2))}${row('GST to pay', L(suppliers.gstDue))}</tbody></table>` : locked(v, 'suppliers', 'Unpaid bills reduce the cash it really has.')}</section></div>`;
+  const row = (a, b, c = '') => `<tr class="${c}"><td>${a}</td><td class="n">${b}</td></tr>`;
+  function oldLoan(pk, v) {
+    const loan = pk.sections.loan;
+    return card('loan', 'Existing loan', loan ? `<p class="note">${loan.lender}</p><table><tbody>${row('Still owed', L(loan.owed))}${row('Next payment', '₹' + Math.round(loan.nextPayment).toLocaleString('en-IN'))}${row('Ends', day(loan.ends))}${row('Payments in 12 months', loan.payments)}${row('Name on capital account', esc(loan.capitalName))}</tbody></table>` : locked(v, 'loan', 'You can’t work out loan cover without it.'));
+  }
+  function profitPanel(pk, v) {
+    const p = pk.sections.profit;
+    return card('profit', 'Profit for the year', p ? `<table><tbody>${row('Sales', L(p.sales))}${row('Material used', L(-p.material))}${Object.entries(p.costs).map(([k, n]) => row(esc(k), L(-n))).join('')}${row(`Operating profit, ${pct(p.margin, 1)}`, L(p.ebitda), 'sum')}</tbody></table><p class="note">No income tax, depreciation or owner’s withdrawals are in the books.</p>` : locked(v, 'profit', 'Costs and profit are held back.'));
+  }
+  function supplierPanel(pk, v) {
+    const s = pk.sections.suppliers;
+    return card('suppliers', 'Suppliers and bills', s ? `<table><tbody>${row('Unpaid supplier bills', L(s.owed))}${row('Usually pays in', s.usualDays + ' days')}${row('Share of top 2 suppliers', pct(s.top2))}${row('GST to pay', L(s.gstDue))}</tbody></table>` : locked(v, 'suppliers', 'Unpaid bills reduce the cash it really has.'));
   }
 
   function askPanel(pk, v) {
@@ -132,14 +140,17 @@ var Lender = (() => {
       <p class="note">Prototype: questions are matched by keywords, and code fills in every number. No AI model is called.</p></aside>`;
   }
 
-  function render(pk, v) {
+  function render(pk, view) {
+    const v = { ...view, held: pk.missing };
     const m = pk.meta, n = C.SECTIONS.length - pk.missing.length, waiting = v.reqs.some(r => r.status === 'new');
     const state = v.decision ? (v.decision.kind === 'offer' ? ['ok', 'Offer sent'] : ['bad', 'Declined']) : waiting ? ['ask', 'Waiting for owner'] : ['none', 'Under review'];
-    return `<div class="lend"><nav class="side" aria-label="Sections">${NAV.map(([id, name, i, need]) => `<button data-do="goto" data-v="${id}" ${id === 'four' ? 'aria-current="true"' : ''}>${ico(i)}<span>${name}</span>${need && !pk.sections[need] ? `<em title="Not shared">${ico('lock')}</em>` : ''}</button>`).join('')}<button class="tochat" data-do="goto" data-v="chat">${ico('chat')}<span>Ask</span></button></nav>
-      <div class="work"><header><div class="who"><span class="state ${state[0]}">${state[1]}</span><h1>${m.company}</h1><p>${m.makes[0].toUpperCase() + m.makes.slice(1)}, ${m.place}. Wants ${L(m.ask, 0)} for ${m.purpose}.</p><p class="note">From its Tally books, ${day(m.from)} to ${day(m.asOf)}</p></div>
-        <div class="shared"><div class="pips" aria-hidden="true">${C.SECTIONS.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><b>${n} of ${C.SECTIONS.length} sections shared</b>${pk.missing.length ? `<small>Held back: ${pk.missing.map(i => C.NAMES[i].toLowerCase()).join(', ')}</small>` : ''}</div>
-        <button data-do="goto" data-v="decide">${v.decision ? 'See decision' : 'Decide'}</button></header>
-      <main>${overview(pk, v)}${coverPanel(pk, v)}${salesPanel(pk, v)}${duesPanel(pk, v)}<div class="pair">${custPanel(pk, v)}${bankPanel(pk, v)}</div>${moreFacts(pk, v)}${askPanel(pk, v)}${decidePanel(pk, v)}</main></div>${chatPanel(pk, v)}</div>`;
+    const tab = NAV.some(n => n[0] === v.tab) ? v.tab : 'summary', at = NAV.findIndex(n => n[0] === tab), next = NAV[at + 1];
+    const page = { summary: () => overview(pk, v), loan: () => coverPanel(pk, v) + oldLoan(pk, v), customers: () => duesPanel(pk, v) + custPanel(pk, v),
+      books: () => salesPanel(pk, v) + `<div class="pair">${bankPanel(pk, v)}${profitPanel(pk, v)}</div>` + supplierPanel(pk, v), decide: () => askPanel(pk, v) + decidePanel(pk, v) }[tab]();
+    return `<div class="lend"><nav class="side" aria-label="Loan review">${NAV.map(([id, name, i, need]) => `<button data-do="ltab" data-v="${id}" ${id === tab ? 'aria-current="page"' : ''}>${ico(i)}<span>${name}</span>${need.some(k => !pk.sections[k]) ? `<em title="Some of this is not shared">${ico('lock')}</em>` : ''}</button>`).join('')}</nav>
+      <div class="work"><header><div class="who"><h1>${m.company}</h1><p>Wants ${L(m.ask, 0)} for ${m.purpose}. ${m.makes[0].toUpperCase() + m.makes.slice(1)}, ${m.place}.</p><p class="note">From its Tally books, ${day(m.from)} to ${day(m.asOf)}</p></div>
+        <div class="shared"><span class="state ${state[0]}">${state[1]}</span><b>${n} of ${C.SECTIONS.length} sections shared</b><div class="pips" aria-hidden="true">${C.SECTIONS.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>${tab === 'summary' && pk.missing.length ? reqBtn(v, ['all']) : ''}</div></header>
+      <main>${page}${next ? `<button class="nextup" data-do="ltab" data-v="${next[0]}">Next: ${next[1]}${ico('next')}</button>` : ''}</main></div>${chatPanel(pk, v)}</div>`;
   }
   return { render, esc, ico };
 })();
